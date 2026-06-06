@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR Code Generator</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --border: #2a2a2a;
+      --text: #e8e8e8;
+      --muted: #888;
+      --accent: #6c63ff;
+      --accent-hover: #7f78ff;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-image: radial-gradient(circle at 50% 0%, rgba(108,99,255,.12) 0%, transparent 60%);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 40px;
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: -0.02em;
+    }
+
+    label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    input[type="url"] {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+      transition: border-color .2s;
+    }
+
+    input[type="url"]:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="url"]::placeholder {
+      color: #555;
+    }
+
+    .btn {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s, opacity .2s;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      width: 100%;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+
+    .btn-download {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 100%;
+    }
+
+    .btn-download:hover { background: var(--border); }
+
+    #qrcode-container {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    #qrcode-container.visible {
+      display: flex;
+    }
+
+    #qrcode {
+      background: #fff;
+      padding: 16px;
+      border-radius: 8px;
+      line-height: 0;
+    }
+
+    #qrcode canvas, #qrcode img {
+      display: block;
+    }
+
+    .error {
+      color: #ff6b6b;
+      font-size: 0.85rem;
+      text-align: center;
+      display: none;
+    }
+
+    .error.visible { display: block; }
+
+    footer {
+      margin-top: 24px;
+      font-size: 0.75rem;
+      color: #444;
+      text-align: center;
+    }
+
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 480px) {
+      .card { padding: 28px 20px; }
+      h1 { font-size: 1.3rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>QR Code Generator</h1>
+
+    <div>
+      <label for="url-input">Entrez un lien</label>
+      <input type="url" id="url-input" placeholder="https://example.com" autocomplete="off" spellcheck="false">
+    </div>
+
+    <button class="btn btn-primary" id="generate-btn" disabled>Générer</button>
+
+    <p class="error" id="error-msg"></p>
+
+    <div id="qrcode-container">
+      <div id="qrcode"></div>
+      <button class="btn btn-download" id="download-btn">⬇ Télécharger PNG</button>
+    </div>
+  </div>
+
+  <footer>
+    <a href="https://github.com" target="_blank" rel="noopener">Hébergé sur GitHub Pages</a>
+  </footer>
+
+  <script>
+    const urlInput = document.getElementById('url-input');
+    const generateBtn = document.getElementById('generate-btn');
+    const qrContainer = document.getElementById('qrcode-container');
+    const qrDiv = document.getElementById('qrcode');
+    const downloadBtn = document.getElementById('download-btn');
+    const errorMsg = document.getElementById('error-msg');
+
+    function isValidUrl(str) {
+      try {
+        const u = new URL(str);
+        return u.protocol === 'http:' || u.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.classList.add('visible');
+    }
+
+    function hideError() {
+      errorMsg.classList.remove('visible');
+    }
+
+    urlInput.addEventListener('input', () => {
+      generateBtn.disabled = urlInput.value.trim().length === 0;
+      hideError();
+    });
+
+    urlInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !generateBtn.disabled) {
+        generateBtn.click();
+      }
+    });
+
+    generateBtn.addEventListener('click', () => {
+      const url = urlInput.value.trim();
+      hideError();
+
+      if (!isValidUrl(url)) {
+        showError('Lien invalide — doit commencer par http:// ou https://');
+        return;
+      }
+
+      qrDiv.innerHTML = '';
+
+      try {
+        const qr = qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+
+        const size = 256;
+        const moduleCount = qr.getModuleCount();
+        const cellSize = size / moduleCount;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#000000';
+
+        for (let row = 0; row < moduleCount; row++) {
+          for (let col = 0; col < moduleCount; col++) {
+            if (qr.isDark(row, col)) {
+              ctx.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
+            }
+          }
+        }
+
+        qrDiv.appendChild(canvas);
+        qrContainer.classList.add('visible');
+      } catch {
+        showError('Erreur lors de la génération du QR code.');
+      }
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      const canvas = qrDiv.querySelector('canvas');
+      if (!canvas) return;
+
+      const link = document.createElement('a');
+      link.download = 'qrcode.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+  </script>
+</body>
+</html>
